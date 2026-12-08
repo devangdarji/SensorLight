@@ -7,7 +7,7 @@ val versionNameProp = providers.gradleProperty("appVersionName").orElse("1.0.0")
 val versionCodeProp = providers.gradleProperty("appVersionCode").map { it.toInt() }.orElse(10000).get()
 val githubRepoProp = providers.gradleProperty("githubRepo")
     .orElse(providers.environmentVariable("GITHUB_REPOSITORY"))
-    .orElse("OWNER/sensorlight")
+    .orElse("devangdarji/SensorLight")
     .get()
 
 val keystoreFile = rootProject.file("keystore.jks")

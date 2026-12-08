@@ -1,103 +1,43 @@
 # SensorLight
 
-An ultra-lightweight, open-source Android utility that brings Motorola-style **double-chop / wave-to-flashlight** control to any Android phone (Android 8.0+), built without heavy UI or networking libraries.
+An ultra-lightweight, open-source Android app for Motorola-style **double-chop / wave-to-flashlight** control (Android 8.0+).
 
 ## Features
 
-- **Double-Chop / Wave Gesture:** Wave or chop the phone twice quickly to toggle the flashlight on and off — no need to unlock the screen.
-- **Ultra-Low Resource & Battery Footprint:**
-  - Zero Jetpack Compose, AppCompat, Material, or third-party HTTP/JSON libraries — only pure Android platform APIs and `androidx.core:core-ktx` (with R8 minification & resource shrinking enabled).
-  - **Smart Wake mode (default):** Unregisters the accelerometer completely when the screen is off (`0%` active polling) and arms the hardware `TYPE_SIGNIFICANT_MOTION` trigger sensor. Picking up the phone briefly wakes the accelerometer for 6 seconds to catch your wave.
-  - **Screen On mode:** Only listens while the screen is on or while the flashlight is lit.
-  - **Always On mode:** Keeps the accelerometer active continuously if your device's significant-motion sensor is slow.
-  - **80 ms Sensor FIFO Batching:** Reduces CPU wakeups while sampling at ~30 Hz.
-- **Pocket Guard:** Uses the proximity sensor to prevent accidental flashlight turn-on inside pockets or bags (turning the light off always works).
-- **Quick Settings Tile & Notification Controls:** Toggle the light directly from Android Quick Settings or the silent low-priority service notification.
-- **Discreet Icon & Matte Dark UI:** Small, understated black/grey/off-white adaptive & monochrome icon.
-- **In-App Self-Updater:** Checks your GitHub Releases (`releases/latest`), downloads the release APK with progress, and opens Android's package installer.
-- **No Camera Permission Required:** Uses `CameraManager.setTorchMode` directly without requesting camera capture access.
+- **Double-Chop / Wave Gesture:** Wave or chop the phone twice to toggle the flashlight on and off.
+- **Low Resource & Battery Footprint:**
+  - Pure Android platform APIs + `androidx.core:core-ktx` with R8 minification and resource shrinking (no Compose, AppCompat, Material, or heavy networking libraries).
+  - **Smart Wake (default):** Unregisters the accelerometer when the screen is off and uses hardware `TYPE_SIGNIFICANT_MOTION` to briefly wake for 6 seconds on pickup.
+  - **Screen On / Always On modes:** Choose between screen-on-only detection or continuous listening.
+  - **80 ms Sensor FIFO Batching:** Samples at ~30 Hz while minimizing CPU wakeups.
+- **Pocket Guard:** Uses the proximity sensor to avoid turning on inside a pocket or bag.
+- **Quick Settings Tile & Silent Notification:** Toggle the flashlight directly from Android Quick Settings or the notification bar.
+- **In-App Updates:** Checks GitHub Releases (`releases/latest`), downloads the new APK, and launches the Android package installer.
+- **Minimal Dark UI & Discreet Icon:** Small black/grey/off-white adaptive & monochrome icon.
 
-## Permissions Explained
+## Installation & Updates
 
-| Permission | Why it is used |
+1. Download the latest `SensorLight-v*.apk` from [Releases](https://github.com/devangdarji/SensorLight/releases).
+2. Install the APK on your Android device (Android 8.0+).
+3. To update later, open **SensorLight** and tap **Check for updates** → **Download & install**.
+
+## Permissions
+
+| Permission | Purpose |
 | --- | --- |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the motion gesture listener alive reliably when enabled. |
-| `POST_NOTIFICATIONS` | Displays the silent ongoing status notification on Android 13+. |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the motion gesture listener active when enabled. |
+| `POST_NOTIFICATIONS` | Shows the silent ongoing status notification on Android 13+. |
 | `WAKE_LOCK` | Holds a short 6-second timed partial wake lock during Smart Wake pickup. |
-| `VIBRATE` | Optional short haptic pulse when the flashlight toggles. |
-| `RECEIVE_BOOT_COMPLETED` | Optional auto-resume of the listener after reboot. |
-| `INTERNET` | Only used on demand when you tap **Check for updates**. |
-| `REQUEST_INSTALL_PACKAGES` | Lets SensorLight hand a downloaded release APK to Android's package installer. |
+| `VIBRATE` | Optional haptic pulse on flashlight toggle. |
+| `RECEIVE_BOOT_COMPLETED` | Optional auto-start after device reboot. |
+| `INTERNET` | Used only when manually checking for updates on GitHub Releases. |
+| `REQUEST_INSTALL_PACKAGES` | Opens the Android package installer for downloaded updates. |
 
-## Building & Releasing via GitHub Actions (No Android Studio Needed)
+## CI & Releases
 
-This repository is set up to build, test, lint, and publish release APKs automatically on GitHub Actions.
-
-### 1. Push this project to a GitHub repository
-
-```bash
-git init
-git add .
-git commit -m "Initial SensorLight release"
-git branch -M main
-git remote add origin https://github.com/<your-username>/sensorlight.git
-git push -u origin main
-```
-
-Every push to `main` runs `.github/workflows/ci.yml` (unit tests, Android Lint, debug APK build).
-
-### 2. Configure Persistent Release Signing (Required for Self-Updates)
-
-Android only allows an app to update itself if the new APK is signed with the **exact same keystore** as the installed APK.
-
-1. Generate a release keystore once (on any machine with Java `keytool`, or inside GitHub Codespaces / Cloud Shell):
-
-   ```bash
-   keytool -genkeypair -v -keystore keystore.jks -alias sensorlight \
-     -keyalg RSA -keysize 2048 -validity 10000
-   ```
-
-2. Base64-encode `keystore.jks`:
-
-   ```bash
-   # Linux / macOS / GitHub Codespaces
-   base64 -w 0 keystore.jks
-   ```
-   ```powershell
-   # Windows PowerShell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("keystore.jks")) | Set-Clipboard
-   ```
-
-3. In your GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret** and add:
-   - `SIGNING_KEYSTORE_BASE64`: The base64 string of `keystore.jks`
-   - `SIGNING_STORE_PASSWORD`: Your keystore password
-   - `SIGNING_KEY_ALIAS`: `sensorlight`
-   - `SIGNING_KEY_PASSWORD`: Your key password
-
-> **Note:** If these secrets are not configured yet, the release workflow still builds and publishes an APK signed with an ephemeral debug key so you can test it, though in-app self-updates between two ephemeral-signed builds will be rejected by Android until persistent signing secrets are configured.
-
-### 3. Publish a Release by Tag
-
-Create and push a version tag starting with `v`:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-GitHub Actions (`.github/workflows/release.yml`) will automatically:
-1. Compute `versionName` (`1.0.0`) and `versionCode` (`10000`) from the tag.
-2. Embed your `owner/repo` into `BuildConfig.GITHUB_REPOSITORY` so the in-app updater automatically points to your repository.
-3. Run unit tests and build the minified release APK.
-4. Publish `SensorLight-v1.0.0.apk` and `SHA256SUMS.txt` directly in your GitHub **Releases** section.
-
-You can also trigger a release manually from the **Actions → Release → Run workflow** button on GitHub.
-
-### 4. Updating the App
-
-1. Tag and push a newer version (for example, `v1.0.1`).
-2. Wait for the **Release** GitHub Action to publish the new release.
-3. Open **SensorLight** on your phone and tap **Check for updates** → **Download & install**.
+- **CI (`.github/workflows/ci.yml`):** Runs unit tests, Android Lint, and builds a debug APK on pushes/PRs to `main`.
+- **Releases (`.github/workflows/release.yml`):** Triggered automatically on `v*` tags (e.g., `v1.0.0`) or via `workflow_dispatch`. Builds the release APK and publishes it with `SHA256SUMS.txt` under **Releases**.
+- **Signing Secrets (for in-app updates):** Set `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and `SIGNING_KEY_PASSWORD` in repository **Actions secrets** so every release shares the same signing key.
 
 ## Project Structure
 
