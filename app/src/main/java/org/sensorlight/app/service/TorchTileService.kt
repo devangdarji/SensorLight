@@ -5,6 +5,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import org.sensorlight.app.R
 import org.sensorlight.app.torch.TorchController
+import org.sensorlight.app.util.HapticHelper
 
 class TorchTileService : TileService() {
 
@@ -27,7 +28,9 @@ class TorchTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val controller = torchController ?: TorchController(this).also { torchController = it }
-        controller.toggleTorch()
+        if (controller.toggleTorch()) {
+            HapticHelper.vibrateToggle(this, controller.isTorchOn)
+        }
         updateTile()
     }
 

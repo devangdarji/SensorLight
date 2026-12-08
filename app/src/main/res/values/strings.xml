@@ -9,6 +9,7 @@
     <string name="status_torch_on">Flashlight is ON</string>
     <string name="status_torch_off">Flashlight is OFF</string>
     <string name="status_no_flash">No camera flash detected on this device</string>
+    <string name="torch_toggle_failed">Unable to toggle flashlight (camera may be in use)</string>
 
     <string name="btn_start_listener">Enable Wave Listener</string>
     <string name="btn_stop_listener">Pause Wave Listener</string>
@@ -24,13 +25,13 @@
     <string name="power_smart">Smart Wake</string>
     <string name="power_screen_on">Screen On</string>
     <string name="power_always">Always On</string>
-    <string name="power_desc_smart">Uses hardware significant-motion sensor when screen is off (~0% idle drain). Briefly wakes accelerometer on pickup.</string>
+    <string name="power_desc_smart">Uses hardware significant-motion sensor when screen is off (~0% idle drain). May require picking up or walking on some phones.</string>
     <string name="power_desc_screen_on">Only listens while screen is on or flashlight is lit. Minimal battery usage.</string>
-    <string name="power_desc_always">Keeps accelerometer active even with screen off. Instant response, higher battery use.</string>
+    <string name="power_desc_always">Keeps lightweight 50 Hz accelerometer active even with screen off. Instant chop response anytime.</string>
 
     <string name="section_options">Behavior</string>
     <string name="opt_pocket_guard">Pocket guard</string>
-    <string name="opt_pocket_guard_desc">Ignore waves to turn on when proximity sensor is covered</string>
+    <string name="opt_pocket_guard_desc">Ignore waves to turn on when screen is off and proximity is covered</string>
     <string name="opt_vibrate">Haptic feedback</string>
     <string name="opt_vibrate_desc">Short vibration when flashlight toggles</string>
     <string name="opt_boot">Start on boot</string>

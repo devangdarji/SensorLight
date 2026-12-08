@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 
 enum class Sensitivity(val thresholdMs2: Float) {
-    LOW(25.0f),
-    MEDIUM(18.5f),
-    HIGH(13.5f);
+    LOW(18.5f),
+    MEDIUM(13.8f),
+    HIGH(10.5f);
 
     companion object {
         fun fromName(name: String?): Sensitivity =
@@ -21,12 +21,13 @@ enum class PowerMode {
 
     companion object {
         fun fromName(name: String?): PowerMode =
-            entries.firstOrNull { it.name == name } ?: SMART_WAKE
+            entries.firstOrNull { it.name == name } ?: ALWAYS_ON
     }
 }
 
 object Prefs {
     private const val PREFS_NAME = "sensorlight_prefs"
+    private const val KEY_INITIALIZED = "initialized"
     private const val KEY_SERVICE_ENABLED = "service_enabled"
     private const val KEY_SENSITIVITY = "sensitivity"
     private const val KEY_POWER_MODE = "power_mode"
@@ -37,11 +38,26 @@ object Prefs {
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    fun consumeFirstLaunch(context: Context): Boolean {
+        val p = prefs(context)
+        if (!p.getBoolean(KEY_INITIALIZED, false)) {
+            p.edit()
+                .putBoolean(KEY_INITIALIZED, true)
+                .putBoolean(KEY_SERVICE_ENABLED, true)
+                .apply()
+            return true
+        }
+        return false
+    }
+
     fun isServiceEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_SERVICE_ENABLED, false)
+        prefs(context).getBoolean(KEY_SERVICE_ENABLED, true)
 
     fun setServiceEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_SERVICE_ENABLED, enabled).apply()
+        prefs(context).edit()
+            .putBoolean(KEY_INITIALIZED, true)
+            .putBoolean(KEY_SERVICE_ENABLED, enabled)
+            .apply()
     }
 
     fun getSensitivity(context: Context): Sensitivity =
@@ -52,7 +68,7 @@ object Prefs {
     }
 
     fun getPowerMode(context: Context): PowerMode =
-        PowerMode.fromName(prefs(context).getString(KEY_POWER_MODE, PowerMode.SMART_WAKE.name))
+        PowerMode.fromName(prefs(context).getString(KEY_POWER_MODE, PowerMode.ALWAYS_ON.name))
 
     fun setPowerMode(context: Context, mode: PowerMode) {
         prefs(context).edit().putString(KEY_POWER_MODE, mode.name).apply()

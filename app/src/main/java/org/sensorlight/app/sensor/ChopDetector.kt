@@ -6,15 +6,15 @@ import kotlin.math.sqrt
  * Pure JVM double-chop / wave gesture detector inspired by Motorola Chop-Chop.
  *
  * Isolates linear acceleration via a time-constant high-pass gravity filter and
- * detects two sharp acceleration peaks separated by a brief settling valley
- * within [maxWindowMs].
+ * detects two sharp acceleration peaks separated by a settling valley or
+ * full back-and-forth swing within [maxWindowMs].
  */
 class ChopDetector(
-    @Volatile var thresholdMs2: Float = 18.5f,
-    private val minValleyRatio: Float = 0.45f,
+    @Volatile var thresholdMs2: Float = 13.8f,
+    private val minValleyRatio: Float = 0.60f,
     private val minPeakGapMs: Long = 90L,
-    private val maxWindowMs: Long = 800L,
-    private val cooldownMs: Long = 1100L
+    private val maxWindowMs: Long = 950L,
+    private val cooldownMs: Long = 1000L
 ) {
     private enum class State {
         IDLE,
@@ -28,6 +28,10 @@ class ChopDetector(
 
     private var state = State.IDLE
     private var firstPeakTimeMs = 0L
+    private var peakX = 0f
+    private var peakY = 0f
+    private var peakZ = 0f
+    private var sawOppositeSwing = false
     private var cooldownUntilMs = 0L
 
     fun reset() {
@@ -35,11 +39,15 @@ class ChopDetector(
         lastSampleTimeMs = 0L
         state = State.IDLE
         firstPeakTimeMs = 0L
+        peakX = 0f
+        peakY = 0f
+        peakZ = 0f
+        sawOppositeSwing = false
         cooldownUntilMs = 0L
     }
 
     /**
-     * Feed an accelerometer sample (in m/s^2) and timestamp in milliseconds.
+     * Feed an accelerometer sample (in m/s^2) and monotonic timestamp in milliseconds.
      * Returns true once when a complete double-chop/wave gesture is detected.
      */
     fun onSample(x: Float, y: Float, z: Float, timestampMs: Long): Boolean {
@@ -66,13 +74,12 @@ class ChopDetector(
         val ly = y - gravity[1]
         val lz = z - gravity[2]
 
-        // Weight lateral (X) and perpendicular (Z) chop axes higher than vertical (Y) walking bounce.
-        val wy = 0.65f * ly
-        val wz = 0.90f * lz
-        val mag = sqrt(lx * lx + wy * wy + wz * wz)
+        val wy = 0.85f * ly
+        val mag = sqrt(lx * lx + wy * wy + lz * lz)
 
         if (timestampMs < cooldownUntilMs) {
             state = State.IDLE
+            sawOppositeSwing = false
             return false
         }
 
@@ -82,36 +89,62 @@ class ChopDetector(
         when (state) {
             State.IDLE -> {
                 if (mag >= threshold) {
-                    firstPeakTimeMs = timestampMs
-                    state = State.FIRST_PEAK_WAIT_VALLEY
+                    beginFirstPeak(lx, ly, lz, timestampMs)
                 }
             }
 
             State.FIRST_PEAK_WAIT_VALLEY -> {
                 if (timestampMs - firstPeakTimeMs > maxWindowMs) {
                     state = State.IDLE
-                } else if (mag <= valleyLimit) {
-                    state = State.WAIT_SECOND_PEAK
+                    sawOppositeSwing = false
+                } else {
+                    val dot = lx * peakX + ly * peakY + lz * peakZ
+                    if (mag <= valleyLimit) {
+                        state = State.WAIT_SECOND_PEAK
+                    } else if (dot < 0f && mag >= threshold) {
+                        // Fast direction reversal without hitting zero: mark opposite swing,
+                        // then wait for valley or return swing before counting the 2nd chop.
+                        sawOppositeSwing = true
+                    } else if (sawOppositeSwing && dot > 0f && mag >= threshold &&
+                        (timestampMs - firstPeakTimeMs) >= minPeakGapMs
+                    ) {
+                        triggerAndCooldown(timestampMs)
+                        return true
+                    }
                 }
             }
 
             State.WAIT_SECOND_PEAK -> {
                 val elapsed = timestampMs - firstPeakTimeMs
                 if (elapsed > maxWindowMs) {
-                    state = if (mag >= threshold) {
-                        firstPeakTimeMs = timestampMs
-                        State.FIRST_PEAK_WAIT_VALLEY
+                    if (mag >= threshold) {
+                        beginFirstPeak(lx, ly, lz, timestampMs)
                     } else {
-                        State.IDLE
+                        state = State.IDLE
+                        sawOppositeSwing = false
                     }
                 } else if (mag >= threshold && elapsed >= minPeakGapMs) {
-                    state = State.IDLE
-                    cooldownUntilMs = timestampMs + cooldownMs
+                    triggerAndCooldown(timestampMs)
                     return true
                 }
             }
         }
 
         return false
+    }
+
+    private fun beginFirstPeak(lx: Float, ly: Float, lz: Float, timestampMs: Long) {
+        firstPeakTimeMs = timestampMs
+        peakX = lx
+        peakY = ly
+        peakZ = lz
+        sawOppositeSwing = false
+        state = State.FIRST_PEAK_WAIT_VALLEY
+    }
+
+    private fun triggerAndCooldown(timestampMs: Long) {
+        state = State.IDLE
+        sawOppositeSwing = false
+        cooldownUntilMs = timestampMs + cooldownMs
     }
 }

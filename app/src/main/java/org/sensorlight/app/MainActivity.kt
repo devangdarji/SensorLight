@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import org.sensorlight.app.data.PowerMode
 import org.sensorlight.app.data.Prefs
@@ -22,6 +23,7 @@ import org.sensorlight.app.torch.TorchController
 import org.sensorlight.app.update.AppUpdater
 import org.sensorlight.app.update.ReleaseInfo
 import org.sensorlight.app.update.VersionComparator
+import org.sensorlight.app.util.HapticHelper
 import java.io.File
 
 class MainActivity : Activity() {
@@ -71,6 +73,12 @@ class MainActivity : Activity() {
         bindViews()
         setupListeners()
         renderAll()
+
+        if (Prefs.consumeFirstLaunch(this)) {
+            startListenerWithPermissionCheck()
+        } else if (Prefs.isServiceEnabled(this) && !ChopLightService.isRunning) {
+            ChopLightService.start(this)
+        }
     }
 
     override fun onStart() {
@@ -142,7 +150,11 @@ class MainActivity : Activity() {
         }
 
         btnToggleTorch.setOnClickListener {
-            torchController.toggleTorch()
+            if (torchController.toggleTorch()) {
+                HapticHelper.vibrateToggle(this, torchController.isTorchOn)
+            } else {
+                Toast.makeText(this, R.string.torch_toggle_failed, Toast.LENGTH_SHORT).show()
+            }
             renderStatus()
         }
 

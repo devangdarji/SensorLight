@@ -11,7 +11,11 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             if (Prefs.isServiceEnabled(context) && Prefs.isStartOnBoot(context)) {
-                ChopLightService.start(context)
+                try {
+                    ChopLightService.start(context)
+                } catch (_: Exception) {
+                    // Android 15+ may restrict starting specialUse FGS directly from BOOT_COMPLETED.
+                }
             }
         }
     }

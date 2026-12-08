@@ -7,9 +7,8 @@ An ultra-lightweight, open-source Android app for Motorola-style **double-chop /
 - **Double-Chop / Wave Gesture:** Wave or chop the phone twice to toggle the flashlight on and off.
 - **Low Resource & Battery Footprint:**
   - Pure Android platform APIs + `androidx.core:core-ktx` with R8 minification and resource shrinking (no Compose, AppCompat, Material, or heavy networking libraries).
-  - **Smart Wake (default):** Unregisters the accelerometer when the screen is off and uses hardware `TYPE_SIGNIFICANT_MOTION` to briefly wake for 6 seconds on pickup.
-  - **Screen On / Always On modes:** Choose between screen-on-only detection or continuous listening.
-  - **80 ms Sensor FIFO Batching:** Samples at ~30 Hz while minimizing CPU wakeups.
+  - **Always On (default):** Lightweight 50 Hz accelerometer listener so chops work instantly whether the screen is on or off.
+  - **Smart Wake / Screen On modes:** Optional battery-saving modes using hardware `TYPE_SIGNIFICANT_MOTION` or screen-on-only listening.
 - **Pocket Guard:** Uses the proximity sensor to avoid turning on inside a pocket or bag.
 - **Quick Settings Tile & Silent Notification:** Toggle the flashlight directly from Android Quick Settings or the notification bar.
 - **In-App Updates:** Checks GitHub Releases (`releases/latest`), downloads the new APK, and launches the Android package installer.

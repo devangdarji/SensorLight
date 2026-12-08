@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -20,10 +21,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.sensorlight.app.MainActivity
 import org.sensorlight.app.R
@@ -31,6 +30,7 @@ import org.sensorlight.app.data.PowerMode
 import org.sensorlight.app.data.Prefs
 import org.sensorlight.app.sensor.ChopDetector
 import org.sensorlight.app.torch.TorchController
+import org.sensorlight.app.util.HapticHelper
 
 class ChopLightService : Service(), SensorEventListener {
 
@@ -42,10 +42,10 @@ class ChopLightService : Service(), SensorEventListener {
 
         private const val CHANNEL_ID = "sensorlight_listener"
         private const val NOTIFICATION_ID = 1001
-        private const val ACCEL_SAMPLING_US = 33_333 // ~30 Hz
-        private const val ACCEL_BATCH_LATENCY_US = 80_000 // 80ms batching reduces CPU wakeups
+        private const val ACCEL_SAMPLING_US = 20_000 // 50 Hz for reliable fast chop capture
         private const val SMART_WAKE_WINDOW_MS = 6_000L
         private const val TORCH_ACTIVE_WAKELOCK_MS = 10 * 60 * 1000L
+        private const val ALWAYS_ON_WAKELOCK_MS = 12 * 60 * 60 * 1000L
 
         @Volatile
         var isRunning: Boolean = false
@@ -175,7 +175,7 @@ class ChopLightService : Service(), SensorEventListener {
                 ensureForeground()
                 val next = !torchController.isTorchOn
                 if (torchController.setTorch(next)) {
-                    vibrateToggle(next)
+                    HapticHelper.vibrateToggle(this, next)
                 }
                 updateNotification()
                 updateSensorSubscriptions()
@@ -219,15 +219,15 @@ class ChopLightService : Service(), SensorEventListener {
         when (event.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
                 val maxRange = event.sensor.maximumRange
-                isProximityNear = event.values[0] < maxRange && event.values[0] < 5f
+                isProximityNear = event.values[0] < maxRange && event.values[0] < 3f
             }
             Sensor.TYPE_ACCELEROMETER -> {
-                val nowMs = System.currentTimeMillis()
+                val sampleMs = event.timestamp / 1_000_000L
                 val triggered = chopDetector.onSample(
                     event.values[0],
                     event.values[1],
                     event.values[2],
-                    nowMs
+                    sampleMs
                 )
                 if (triggered) {
                     handleChopGesture()
@@ -240,24 +240,22 @@ class ChopLightService : Service(), SensorEventListener {
 
     private fun handleChopGesture() {
         val currentlyOn = torchController.isTorchOn
-        // Pocket guard only blocks turning ON while covered; turning OFF is always allowed.
-        if (!currentlyOn && Prefs.isPocketGuard(this) && isProximityNear) {
+        // Pocket guard only blocks turning ON while screen is off and proximity is covered.
+        if (!currentlyOn && !isScreenOn && Prefs.isPocketGuard(this) && isProximityNear) {
             return
         }
 
         val nextState = !currentlyOn
         if (torchController.setTorch(nextState)) {
-            vibrateToggle(nextState)
+            HapticHelper.vibrateToggle(this, nextState)
             updateNotification()
             stateListener?.invoke()
 
-            if (nextState) {
+            if (nextState && !isScreenOn && Prefs.getPowerMode(this) != PowerMode.ALWAYS_ON) {
                 smartWakeActiveUntilMs = 0L
                 mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
-                if (!isScreenOn) {
-                    acquireTimedWakeLock(TORCH_ACTIVE_WAKELOCK_MS)
-                }
-            } else if (!isScreenOn && Prefs.getPowerMode(this) == PowerMode.SMART_WAKE) {
+                acquireTimedWakeLock(TORCH_ACTIVE_WAKELOCK_MS)
+            } else if (!nextState && !isScreenOn && Prefs.getPowerMode(this) != PowerMode.ALWAYS_ON) {
                 smartWakeActiveUntilMs = 0L
                 mainHandler.removeCallbacks(smartWakeTimeoutRunnable)
                 releaseWakeLock()
@@ -268,7 +266,12 @@ class ChopLightService : Service(), SensorEventListener {
 
     private fun ensureForeground() {
         if (!isRunning) {
-            startForeground(NOTIFICATION_ID, buildNotification())
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
             isRunning = true
             stateListener?.invoke()
         }
@@ -295,14 +298,14 @@ class ChopLightService : Service(), SensorEventListener {
         if (shouldListenAccel) {
             cancelSignificantMotion()
             registerAccelerometer()
-            if (Prefs.isPocketGuard(this) && !torchOn) {
+            if (!screenOn && Prefs.isPocketGuard(this) && !torchOn) {
                 registerProximity()
             } else {
                 unregisterProximity()
                 isProximityNear = false
             }
             if (!screenOn && powerMode == PowerMode.ALWAYS_ON) {
-                acquireTimedWakeLock(TORCH_ACTIVE_WAKELOCK_MS)
+                acquireTimedWakeLock(ALWAYS_ON_WAKELOCK_MS)
             }
         } else {
             unregisterAccelerometer()
@@ -324,8 +327,7 @@ class ChopLightService : Service(), SensorEventListener {
             accelRegistered = sensorManager.registerListener(
                 this,
                 sensor,
-                ACCEL_SAMPLING_US,
-                ACCEL_BATCH_LATENCY_US
+                ACCEL_SAMPLING_US
             )
         }
     }
@@ -398,20 +400,6 @@ class ChopLightService : Service(), SensorEventListener {
         }
     }
 
-    private fun vibrateToggle(turnedOn: Boolean) {
-        if (!Prefs.isHapticEnabled(this)) return
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vm.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(VIBRATOR_SERVICE) as Vibrator
-        }
-        if (!vibrator.hasVibrator()) return
-        val duration = if (turnedOn) 45L else 28L
-        vibrator.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -438,7 +426,7 @@ class ChopLightService : Service(), SensorEventListener {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val toggleIntent = PendingIntent.getService(
+        val toggleIntent = PendingIntent.getForegroundService(
             this,
             1,
             Intent(this, ChopLightService::class.java).setAction(ACTION_TOGGLE_TORCH),
