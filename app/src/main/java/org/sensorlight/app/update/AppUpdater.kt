@@ -24,6 +24,15 @@ data class ReleaseInfo(
 
 class AppUpdater(context: Context) {
 
+    companion object {
+        fun cleanupUpdatesDir(context: Context) {
+            val updatesDir = File(context.applicationContext.filesDir, "updates")
+            if (updatesDir.exists()) {
+                updatesDir.listFiles()?.forEach { it.delete() }
+            }
+        }
+    }
+
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())

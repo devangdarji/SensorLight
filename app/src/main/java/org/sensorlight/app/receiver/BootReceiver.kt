@@ -5,10 +5,14 @@ import android.content.Context
 import android.content.Intent
 import org.sensorlight.app.data.Prefs
 import org.sensorlight.app.service.ChopLightService
+import org.sensorlight.app.update.AppUpdater
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
+        if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            AppUpdater.cleanupUpdatesDir(context)
+        }
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             if (Prefs.isServiceEnabled(context) && Prefs.isStartOnBoot(context)) {
                 try {
