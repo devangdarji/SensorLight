@@ -40,12 +40,31 @@ class ChopLightService : Service(), SensorEventListener {
         const val ACTION_TOGGLE_TORCH = "org.sensorlight.app.action.TOGGLE_TORCH"
         const val ACTION_REFRESH_CONFIG = "org.sensorlight.app.action.REFRESH_CONFIG"
 
-        private const val CHANNEL_ID = "sensorlight_listener"
+        const val LISTENER_CHANNEL_ID = "sensorlight_listener_v2"
+        private const val LEGACY_CHANNEL_ID = "sensorlight_listener"
         private const val NOTIFICATION_ID = 1001
         private const val ACCEL_SAMPLING_US = 20_000 // 50 Hz for reliable fast chop capture
         private const val SMART_WAKE_WINDOW_MS = 6_000L
         private const val TORCH_ACTIVE_WAKELOCK_MS = 10 * 60 * 1000L
         private const val ALWAYS_ON_WAKELOCK_MS = 12 * 60 * 60 * 1000L
+
+        fun ensureListenerChannel(context: Context) {
+            val appCtx = context.applicationContext
+            val nm = appCtx.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+            val channel = NotificationChannel(
+                LISTENER_CHANNEL_ID,
+                appCtx.getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                description = appCtx.getString(R.string.notif_channel_desc)
+                setShowBadge(false)
+                enableLights(false)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+            }
+            nm.createNotificationChannel(channel)
+        }
 
         @Volatile
         var isRunning: Boolean = false
@@ -401,17 +420,7 @@ class ChopLightService : Service(), SensorEventListener {
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.notif_channel_desc)
-            setShowBadge(false)
-            enableLights(false)
-            enableVibration(false)
-        }
-        notificationManager.createNotificationChannel(channel)
+        ensureListenerChannel(this)
     }
 
     private fun updateNotification() {
@@ -426,13 +435,6 @@ class ChopLightService : Service(), SensorEventListener {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val toggleIntent = PendingIntent.getForegroundService(
-            this,
-            1,
-            Intent(this, ChopLightService::class.java).setAction(ACTION_TOGGLE_TORCH),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
         val stopIntent = PendingIntent.getService(
             this,
             2,
@@ -440,22 +442,16 @@ class ChopLightService : Service(), SensorEventListener {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val textRes = if (torchController.isTorchOn) {
-            R.string.notif_text_torch_on
-        } else {
-            R.string.notif_text_waiting
-        }
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, LISTENER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_torch)
             .setContentTitle(getString(R.string.notif_title_active))
-            .setContentText(getString(textRes))
+            .setContentText(getString(R.string.notif_text_waiting))
             .setOngoing(true)
             .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openIntent)
-            .addAction(0, getString(R.string.notif_action_toggle), toggleIntent)
             .addAction(0, getString(R.string.notif_action_stop), stopIntent)
             .build()
     }

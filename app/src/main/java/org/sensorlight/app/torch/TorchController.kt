@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
 import org.sensorlight.app.service.TorchTileService
+import org.sensorlight.app.util.TorchNotification
 
 class TorchController(
     context: Context,
@@ -28,6 +29,7 @@ class TorchController(
         override fun onTorchModeChanged(camId: String, enabled: Boolean) {
             if (camId == cameraId) {
                 isTorchOn = enabled
+                TorchNotification.sync(appContext, enabled)
                 TileService.requestListeningState(
                     appContext,
                     ComponentName(appContext, TorchTileService::class.java)
@@ -39,6 +41,7 @@ class TorchController(
         override fun onTorchModeUnavailable(camId: String) {
             if (camId == cameraId) {
                 isTorchOn = false
+                TorchNotification.sync(appContext, false)
                 onTorchStateChanged?.invoke(false)
             }
         }
@@ -67,6 +70,11 @@ class TorchController(
         return try {
             cameraManager.setTorchMode(id, enabled)
             isTorchOn = enabled
+            TorchNotification.sync(appContext, enabled)
+            TileService.requestListeningState(
+                appContext,
+                ComponentName(appContext, TorchTileService::class.java)
+            )
             true
         } catch (_: Exception) {
             false

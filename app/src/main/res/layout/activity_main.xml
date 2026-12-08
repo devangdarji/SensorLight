@@ -101,7 +101,7 @@
                     android:layout_marginStart="10dp"
                     android:background="@drawable/bg_button_subtle"
                     android:paddingHorizontal="16dp"
-                    android:text="@string/btn_toggle_torch"
+                    android:text="@string/btn_turn_on_flash"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
@@ -367,6 +367,17 @@
                 android:background="@drawable/bg_button_subtle"
                 android:padding="10dp"
                 android:text="@string/btn_battery_settings"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/txtHideListenerNotif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_button_subtle"
+                android:padding="10dp"
+                android:text="@string/btn_hide_listener_notif"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>

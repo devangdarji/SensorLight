@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var switchHaptic: Switch
     private lateinit var switchBoot: Switch
     private lateinit var txtBatteryStatus: TextView
+    private lateinit var txtHideListenerNotif: TextView
 
     private lateinit var txtVersionInfo: TextView
     private lateinit var txtRepoInfo: TextView
@@ -130,6 +131,7 @@ class MainActivity : Activity() {
         switchHaptic = findViewById(R.id.switchHaptic)
         switchBoot = findViewById(R.id.switchBoot)
         txtBatteryStatus = findViewById(R.id.txtBatteryStatus)
+        txtHideListenerNotif = findViewById(R.id.txtHideListenerNotif)
 
         txtVersionInfo = findViewById(R.id.txtVersionInfo)
         txtRepoInfo = findViewById(R.id.txtRepoInfo)
@@ -179,6 +181,15 @@ class MainActivity : Activity() {
 
         txtBatteryStatus.setOnClickListener {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+
+        txtHideListenerNotif.setOnClickListener {
+            ChopLightService.ensureListenerChannel(this)
+            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, ChopLightService.LISTENER_CHANNEL_ID)
+            }
+            startActivity(intent)
         }
 
         btnCheckUpdate.setOnClickListener { checkForUpdates() }
@@ -233,8 +244,12 @@ class MainActivity : Activity() {
             btnToggleTorch.isEnabled = false
         } else {
             btnToggleTorch.isEnabled = true
+            val on = torchController.isTorchOn
             txtTorchStatus.setText(
-                if (torchController.isTorchOn) R.string.status_torch_on else R.string.status_torch_off
+                if (on) R.string.status_torch_on else R.string.status_torch_off
+            )
+            btnToggleTorch.setText(
+                if (on) R.string.btn_turn_off_flash else R.string.btn_turn_on_flash
             )
         }
     }
