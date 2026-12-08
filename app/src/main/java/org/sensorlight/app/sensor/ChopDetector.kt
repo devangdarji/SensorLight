@@ -10,11 +10,11 @@ import kotlin.math.sqrt
  * full back-and-forth swing within [maxWindowMs].
  */
 class ChopDetector(
-    @Volatile var thresholdMs2: Float = 13.8f,
-    private val minValleyRatio: Float = 0.60f,
-    private val minPeakGapMs: Long = 90L,
-    private val maxWindowMs: Long = 950L,
-    private val cooldownMs: Long = 1000L
+    @Volatile var thresholdMs2: Float = 20.0f,
+    private val minValleyRatio: Float = 0.50f,
+    private val minPeakGapMs: Long = 110L,
+    private val maxWindowMs: Long = 750L,
+    private val cooldownMs: Long = 1100L
 ) {
     private enum class State {
         IDLE,

@@ -219,7 +219,7 @@ class ChopLightService : Service(), SensorEventListener {
         when (event.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
                 val maxRange = event.sensor.maximumRange
-                isProximityNear = event.values[0] < maxRange && event.values[0] < 3f
+                isProximityNear = maxRange > 0f && event.values[0] < maxRange * 0.8f
             }
             Sensor.TYPE_ACCELEROMETER -> {
                 val sampleMs = event.timestamp / 1_000_000L
@@ -240,8 +240,8 @@ class ChopLightService : Service(), SensorEventListener {
 
     private fun handleChopGesture() {
         val currentlyOn = torchController.isTorchOn
-        // Pocket guard only blocks turning ON while screen is off and proximity is covered.
-        if (!currentlyOn && !isScreenOn && Prefs.isPocketGuard(this) && isProximityNear) {
+        // Pocket guard blocks turning ON whenever the proximity sensor is covered.
+        if (!currentlyOn && Prefs.isPocketGuard(this) && isProximityNear) {
             return
         }
 
@@ -298,7 +298,7 @@ class ChopLightService : Service(), SensorEventListener {
         if (shouldListenAccel) {
             cancelSignificantMotion()
             registerAccelerometer()
-            if (!screenOn && Prefs.isPocketGuard(this) && !torchOn) {
+            if (Prefs.isPocketGuard(this) && !torchOn) {
                 registerProximity()
             } else {
                 unregisterProximity()

@@ -24,8 +24,9 @@ object HapticHelper {
 
         if (!vibrator.hasVibrator()) return
 
-        val durationMs = if (turnedOn) 55L else 35L
-        val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
+        val durationMs = if (turnedOn) 110L else 75L
+        val amplitude = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
+        val effect = VibrationEffect.createOneShot(durationMs, amplitude)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val attrs = VibrationAttributes.Builder()

@@ -31,7 +31,7 @@
 
     <string name="section_options">Behavior</string>
     <string name="opt_pocket_guard">Pocket guard</string>
-    <string name="opt_pocket_guard_desc">Ignore waves to turn on when screen is off and proximity is covered</string>
+    <string name="opt_pocket_guard_desc">Ignore waves to turn on when proximity sensor is covered</string>
     <string name="opt_vibrate">Haptic feedback</string>
     <string name="opt_vibrate_desc">Short vibration when flashlight toggles</string>
     <string name="opt_boot">Start on boot</string>

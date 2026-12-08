@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 
 enum class Sensitivity(val thresholdMs2: Float) {
-    LOW(18.5f),
-    MEDIUM(13.8f),
-    HIGH(10.5f);
+    LOW(27.0f),
+    MEDIUM(20.0f),
+    HIGH(14.5f);
 
     companion object {
         fun fromName(name: String?): Sensitivity =
