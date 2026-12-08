@@ -55,8 +55,8 @@ class ChopDetector(
         val dtSec = ((timestampMs - lastSampleTimeMs).coerceIn(5L, 200L)) / 1000f
         lastSampleTimeMs = timestampMs
 
-        // High-pass filter with 120ms time constant to strip static gravity regardless of sample rate.
-        val tau = 0.12f
+        // High-pass filter with 450ms time constant to strip static gravity without eating chop peaks.
+        val tau = 0.45f
         val alpha = tau / (tau + dtSec)
         gravity[0] = alpha * gravity[0] + (1f - alpha) * x
         gravity[1] = alpha * gravity[1] + (1f - alpha) * y
